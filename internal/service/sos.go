@@ -15,7 +15,10 @@ import (
 	repository "github.com/Heiji57/ETB-BE/internal/repository/sqlc"
 )
 
-const sosNotifyTimeout = 60 * time.Second
+const (
+	sosNotifyTimeout   = 60 * time.Second
+	sosMailSendTimeout = 10 * time.Second
+)
 
 // sosMailRetryDelays are the waits before the 2nd and 3rd send attempts.
 var sosMailRetryDelays = []time.Duration{1 * time.Second, 2 * time.Second}
@@ -118,6 +121,13 @@ func (s *sosService) notifyGuardians(e repository.SosEvent) {
 		log.Printf("sos notify %s: skipped (cooldown)", e.ID)
 		return
 	}
+	// Release the cooldown when nothing was delivered, so a later SOS is not silently suppressed.
+	sent := 0
+	defer func() {
+		if first && sent == 0 {
+			s.releaseCooldown(key, e.ID)
+		}
+	}()
 
 	guardians, err := s.repo.ListGuardianEmailsByUser(ctx, e.UserID)
 	if err != nil {
@@ -142,8 +152,7 @@ func (s *sosService) notifyGuardians(e repository.SosEvent) {
 		battery = &e.Battery.Int32
 	}
 
-	sent := 0
-	for _, g := range guardians {
+	for i, g := range guardians {
 		if g.Email == nil {
 			continue
 		}
@@ -157,7 +166,7 @@ func (s *sosService) notifyGuardians(e repository.SosEvent) {
 			Battery:      battery,
 			OccurredAt:   e.CreatedAt,
 		})
-		if s.sendWithRetry(ctx, *g.Email, subject, body) {
+		if s.sendWithRetry(ctx, *g.Email, subject, body, fmt.Sprintf("sos-%s-%d", e.ID, i)) {
 			sent++
 		}
 	}
@@ -170,10 +179,25 @@ func (s *sosService) notifyGuardians(e repository.SosEvent) {
 	log.Printf("sos notify %s: sent %d/%d", e.ID, sent, len(guardians))
 }
 
-// sendWithRetry tries up to 1+len(sosMailRetryDelays) times. Email addresses are not logged.
-func (s *sosService) sendWithRetry(ctx context.Context, to, subject, body string) bool {
+// releaseCooldown deletes the cooldown key only if it still belongs to this event.
+// Uses a fresh context because the notify context may already have expired.
+func (s *sosService) releaseCooldown(key, eventID string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if v, err := s.redis.Get(ctx, key).Result(); err == nil && v == eventID {
+		if err := s.redis.Del(ctx, key).Err(); err != nil {
+			log.Printf("sos notify %s: release cooldown: %v", eventID, err)
+		}
+	}
+}
+
+// sendWithRetry tries up to 1+len(sosMailRetryDelays) times, each bounded by sosMailSendTimeout.
+// The same idempotency key is reused across attempts. Email addresses are not logged.
+func (s *sosService) sendWithRetry(ctx context.Context, to, subject, body, idempotencyKey string) bool {
 	for attempt := 0; ; attempt++ {
-		err := s.mailer.Send(to, subject, body)
+		attemptCtx, cancel := context.WithTimeout(ctx, sosMailSendTimeout)
+		err := s.mailer.SendIdempotent(attemptCtx, to, subject, body, idempotencyKey)
+		cancel()
 		if err == nil {
 			return true
 		}

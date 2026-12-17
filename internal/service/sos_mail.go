@@ -6,7 +6,24 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 )
+
+const maxSubjectNameRunes = 30
+
+// subjectName strips control characters (e.g. CR/LF) and limits length for use in a mail subject.
+func subjectName(s string) string {
+	r := []rune(strings.Map(func(c rune) rune {
+		if unicode.IsControl(c) {
+			return -1
+		}
+		return c
+	}, s))
+	if len(r) > maxSubjectNameRunes {
+		return string(r[:maxSubjectNameRunes]) + "…"
+	}
+	return string(r)
+}
 
 var kst = time.FixedZone("KST", 9*60*60)
 
@@ -40,7 +57,7 @@ func sosEventLabel(eventType string) string {
 // User-supplied text (nickname, device name, guardian name) is HTML-escaped.
 func buildSosMail(m sosMail) (subject, body string) {
 	nickname := html.EscapeString(m.UserNickname)
-	subject = fmt.Sprintf("[AI-Cane] %s님에게 도움이 필요할 수 있습니다", m.UserNickname)
+	subject = fmt.Sprintf("[AI-Cane] %s님에게 도움이 필요할 수 있습니다", subjectName(m.UserNickname))
 
 	coords := fmt.Sprintf("%.6f,%.6f", m.Latitude, m.Longitude)
 	kakao := "https://map.kakao.com/link/map/" + url.PathEscape("SOS 위치") + "," + coords

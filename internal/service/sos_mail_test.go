@@ -65,6 +65,18 @@ func TestBuildSosMailEscapesUserInput(t *testing.T) {
 	}
 }
 
+func TestBuildSosMailSubjectSanitized(t *testing.T) {
+	m := baseMail()
+	m.UserNickname = "a\r\nBcc: x@y.com" + strings.Repeat("가", 40)
+	subject, _ := buildSosMail(m)
+	if strings.ContainsAny(subject, "\r\n") {
+		t.Errorf("subject has control chars: %q", subject)
+	}
+	if !strings.Contains(subject, "…") {
+		t.Errorf("long nickname should be truncated: %q", subject)
+	}
+}
+
 func TestBuildSosMailBattery(t *testing.T) {
 	_, body := buildSosMail(baseMail())
 	if strings.Contains(body, "배터리") {
