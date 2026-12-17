@@ -24,7 +24,7 @@ func (h *GuardianHandler) Create(c *gin.Context) {
 		return
 	}
 	userID := c.GetString("userId")
-	res, err := h.svc.Create(c.Request.Context(), userID, req.Name, req.Phone)
+	res, err := h.svc.Create(c.Request.Context(), userID, req)
 	if err != nil {
 		domain.Fail(c, toAppErr(err))
 		return
@@ -35,6 +35,22 @@ func (h *GuardianHandler) Create(c *gin.Context) {
 func (h *GuardianHandler) List(c *gin.Context) {
 	userID := c.GetString("userId")
 	res, err := h.svc.List(c.Request.Context(), userID)
+	if err != nil {
+		domain.Fail(c, toAppErr(err))
+		return
+	}
+	domain.OK(c, http.StatusOK, res)
+}
+
+func (h *GuardianHandler) Update(c *gin.Context) {
+	var req domain.UpdateGuardianRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		domain.Fail(c, domain.ErrInvalidRequest)
+		return
+	}
+	userID := c.GetString("userId")
+	guardianID := c.Param("guardianId")
+	res, err := h.svc.Update(c.Request.Context(), userID, guardianID, req)
 	if err != nil {
 		domain.Fail(c, toAppErr(err))
 		return

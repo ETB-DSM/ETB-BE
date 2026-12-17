@@ -21,19 +21,25 @@ func (q *Queries) CountGuardiansByUser(ctx context.Context, userID string) (int6
 }
 
 const createGuardian = `-- name: CreateGuardian :one
-INSERT INTO guardians (user_id, name, phone)
-VALUES ($1, $2, $3)
-RETURNING id, user_id, name, phone, created_at
+INSERT INTO guardians (user_id, name, phone, email)
+VALUES ($1, $2, $3, $4)
+RETURNING id, user_id, name, phone, created_at, email
 `
 
 type CreateGuardianParams struct {
-	UserID string `json:"user_id"`
-	Name   string `json:"name"`
-	Phone  string `json:"phone"`
+	UserID string  `json:"user_id"`
+	Name   string  `json:"name"`
+	Phone  string  `json:"phone"`
+	Email  *string `json:"email"`
 }
 
 func (q *Queries) CreateGuardian(ctx context.Context, arg CreateGuardianParams) (Guardian, error) {
-	row := q.db.QueryRow(ctx, createGuardian, arg.UserID, arg.Name, arg.Phone)
+	row := q.db.QueryRow(ctx, createGuardian,
+		arg.UserID,
+		arg.Name,
+		arg.Phone,
+		arg.Email,
+	)
 	var i Guardian
 	err := row.Scan(
 		&i.ID,
@@ -41,6 +47,7 @@ func (q *Queries) CreateGuardian(ctx context.Context, arg CreateGuardianParams) 
 		&i.Name,
 		&i.Phone,
 		&i.CreatedAt,
+		&i.Email,
 	)
 	return i, err
 }
@@ -60,7 +67,7 @@ func (q *Queries) DeleteGuardian(ctx context.Context, arg DeleteGuardianParams) 
 }
 
 const getGuardian = `-- name: GetGuardian :one
-SELECT id, user_id, name, phone, created_at FROM guardians WHERE id = $1 AND user_id = $2 LIMIT 1
+SELECT id, user_id, name, phone, created_at, email FROM guardians WHERE id = $1 AND user_id = $2 LIMIT 1
 `
 
 type GetGuardianParams struct {
@@ -77,12 +84,44 @@ func (q *Queries) GetGuardian(ctx context.Context, arg GetGuardianParams) (Guard
 		&i.Name,
 		&i.Phone,
 		&i.CreatedAt,
+		&i.Email,
 	)
 	return i, err
 }
 
+const listGuardianEmailsByUser = `-- name: ListGuardianEmailsByUser :many
+SELECT name, email FROM guardians
+WHERE user_id = $1 AND email IS NOT NULL AND email <> ''
+ORDER BY created_at ASC
+`
+
+type ListGuardianEmailsByUserRow struct {
+	Name  string  `json:"name"`
+	Email *string `json:"email"`
+}
+
+func (q *Queries) ListGuardianEmailsByUser(ctx context.Context, userID string) ([]ListGuardianEmailsByUserRow, error) {
+	rows, err := q.db.Query(ctx, listGuardianEmailsByUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListGuardianEmailsByUserRow
+	for rows.Next() {
+		var i ListGuardianEmailsByUserRow
+		if err := rows.Scan(&i.Name, &i.Email); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listGuardiansByUser = `-- name: ListGuardiansByUser :many
-SELECT id, user_id, name, phone, created_at FROM guardians WHERE user_id = $1 ORDER BY created_at ASC
+SELECT id, user_id, name, phone, created_at, email FROM guardians WHERE user_id = $1 ORDER BY created_at ASC
 `
 
 func (q *Queries) ListGuardiansByUser(ctx context.Context, userID string) ([]Guardian, error) {
@@ -100,6 +139,7 @@ func (q *Queries) ListGuardiansByUser(ctx context.Context, userID string) ([]Gua
 			&i.Name,
 			&i.Phone,
 			&i.CreatedAt,
+			&i.Email,
 		); err != nil {
 			return nil, err
 		}
@@ -109,4 +149,38 @@ func (q *Queries) ListGuardiansByUser(ctx context.Context, userID string) ([]Gua
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateGuardian = `-- name: UpdateGuardian :one
+UPDATE guardians SET name = $3, phone = $4, email = $5
+WHERE id = $1 AND user_id = $2
+RETURNING id, user_id, name, phone, created_at, email
+`
+
+type UpdateGuardianParams struct {
+	ID     string  `json:"id"`
+	UserID string  `json:"user_id"`
+	Name   string  `json:"name"`
+	Phone  string  `json:"phone"`
+	Email  *string `json:"email"`
+}
+
+func (q *Queries) UpdateGuardian(ctx context.Context, arg UpdateGuardianParams) (Guardian, error) {
+	row := q.db.QueryRow(ctx, updateGuardian,
+		arg.ID,
+		arg.UserID,
+		arg.Name,
+		arg.Phone,
+		arg.Email,
+	)
+	var i Guardian
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Phone,
+		&i.CreatedAt,
+		&i.Email,
+	)
+	return i, err
 }

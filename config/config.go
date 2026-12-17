@@ -16,6 +16,7 @@ type Config struct {
 	Resend ResendConfig
 	Google GoogleConfig
 	Email  EmailConfig
+	Sos    SosConfig
 }
 
 type ServerConfig struct {
@@ -57,6 +58,13 @@ type EmailConfig struct {
 	CodeExpireMin int
 }
 
+type SosConfig struct {
+	// NotifyCooldownMin is how long further SOS events for the same user skip guardian notification.
+	NotifyCooldownMin int
+}
+
+const defaultSosNotifyCooldownMin = 5
+
 func Load() *Config {
 	if err := godotenv.Load(); err != nil {
 		log.Println("no .env file, using environment variables")
@@ -94,6 +102,9 @@ func Load() *Config {
 		Email: EmailConfig{
 			CodeExpireMin: getEnvInt("EMAIL_CODE_EXPIRE_MIN", 5),
 		},
+		Sos: SosConfig{
+			NotifyCooldownMin: positiveOr(getEnvInt("SOS_NOTIFY_COOLDOWN_MIN", defaultSosNotifyCooldownMin), defaultSosNotifyCooldownMin),
+		},
 	}
 }
 
@@ -107,6 +118,15 @@ func mustEnv(key string) string {
 
 func getEnv(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+// positiveOr returns v if it is > 0, otherwise fallback.
+// A zero TTL would make the Redis cooldown key permanent and block all later SOS notifications.
+func positiveOr(v, fallback int) int {
+	if v > 0 {
 		return v
 	}
 	return fallback

@@ -83,3 +83,12 @@ func (q *Queries) ListSosEventsByUser(ctx context.Context, userID string) ([]Sos
 	}
 	return items, nil
 }
+
+const markSosSentToGuardian = `-- name: MarkSosSentToGuardian :exec
+UPDATE sos_events SET sent_to_guardian = TRUE WHERE id = $1
+`
+
+func (q *Queries) MarkSosSentToGuardian(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, markSosSentToGuardian, id)
+	return err
+}
