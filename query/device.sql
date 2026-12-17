@@ -17,3 +17,6 @@ DELETE FROM devices WHERE id = $1 AND user_id = $2;
 
 -- name: CountDevicesByUser :one
 SELECT COUNT(*) FROM devices WHERE user_id = $1;
+
+-- name: GetDeviceName :one
+SELECT name FROM devices WHERE id = $1;

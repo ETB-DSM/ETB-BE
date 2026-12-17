@@ -255,11 +255,13 @@ Access Token + Refresh Token 재발급 (token rotation).
 |------|------|------|------|
 | name | string | ✓ | 보호자 이름 |
 | phone | string | ✓ | 보호자 전화번호 |
+| email | string | | 보호자 이메일 (SOS 알림 수신용). 형식이 틀리면 `400 INVALID_REQUEST` |
 
 **Response** `201`
 ```json
-{ "guardianId": "uuid", "name": "홍길동", "phone": "010-0000-0000" }
+{ "guardianId": "uuid", "name": "홍길동", "phone": "010-0000-0000", "email": "guardian@example.com" }
 ```
+`email`이 없으면 `null`.
 
 ---
 
@@ -267,7 +269,30 @@ Access Token + Refresh Token 재발급 (token rotation).
 
 보호자 목록 조회.
 
-**Response** `200` — 배열
+**Response** `200` — 배열 (각 항목은 `POST` 응답과 같은 형식)
+
+---
+
+#### `PATCH /api/v1/guardians/:guardianId`
+
+보호자 정보 수정. 보낸 필드만 변경한다.
+
+**Request Body**
+
+| 필드 | 타입 | 필수 | 설명 |
+|------|------|------|------|
+| name | string | | 보호자 이름 (빈 문자열 불가) |
+| phone | string | | 보호자 전화번호 (빈 문자열 불가) |
+| email | string | | 보호자 이메일. `""`이면 삭제(SOS 알림 해제) |
+
+**Response** `200`
+```json
+{ "guardianId": "uuid", "name": "홍길동", "phone": "010-0000-0000", "email": null }
+```
+
+**Error**
+- `400 INVALID_REQUEST` — 필드가 하나도 없음, name/phone이 빈 문자열, email 형식 오류
+- `404 NOT_FOUND` — 본인의 보호자가 아니거나 존재하지 않음
 
 ---
 
@@ -358,11 +383,18 @@ SOS 요청 (앱 → 서버).
 
 ---
 
+> **보호자 알림:** SOS가 저장되면 서버가 이메일이 등록된 보호자에게 알림 메일(상황 · 발생 시각 · 지도 링크 · 배터리)을 백그라운드로 발송한다.
+> 같은 사용자의 SOS는 `SOS_NOTIFY_COOLDOWN_MIN`(기본 5분) 동안 다시 발송하지 않는다.
+> 응답의 `sentToGuardian`은 발송 전이므로 항상 `false`이며, 1명 이상에게 발송되면 이후 `GET /api/v1/sos`에서 `true`로 보인다.
+> `POST /api/sos`(Embedded)도 동일하게 동작한다.
+
+---
+
 #### `GET /api/v1/sos`
 
 SOS 이벤트 목록 조회.
 
-**Response** `200` — 배열
+**Response** `200` — 배열 (`POST` 응답과 같은 형식. `sentToGuardian`은 보호자 이메일 발송 여부)
 
 ---
 
@@ -548,6 +580,7 @@ SOS 요청 (Orange Pi → 서버).
 ```json
 { "sosId": "uuid", "sentToGuardian": false }
 ```
+보호자 이메일 알림은 `POST /api/v1/sos`와 동일하게 백그라운드로 발송된다.
 
 **Error** `401 UNAUTHORIZED` — X-Device-Key 누락 또는 유효하지 않은 키
 

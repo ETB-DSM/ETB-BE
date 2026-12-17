@@ -5,3 +5,6 @@ RETURNING *;
 
 -- name: ListSosEventsByUser :many
 SELECT * FROM sos_events WHERE user_id = $1 ORDER BY created_at DESC;
+
+-- name: MarkSosSentToGuardian :exec
+UPDATE sos_events SET sent_to_guardian = TRUE WHERE id = $1;

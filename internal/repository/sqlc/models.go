@@ -56,6 +56,7 @@ type Guardian struct {
 	Name      string    `json:"name"`
 	Phone     string    `json:"phone"`
 	CreatedAt time.Time `json:"created_at"`
+	Email     *string   `json:"email"`
 }
 
 type Location struct {

@@ -101,6 +101,17 @@ func (q *Queries) GetDeviceByAPIKey(ctx context.Context, apiKey string) (Device,
 	return i, err
 }
 
+const getDeviceName = `-- name: GetDeviceName :one
+SELECT name FROM devices WHERE id = $1
+`
+
+func (q *Queries) GetDeviceName(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, getDeviceName, id)
+	var name string
+	err := row.Scan(&name)
+	return name, err
+}
+
 const listDevicesByUser = `-- name: ListDevicesByUser :many
 SELECT id, user_id, name, is_active, created_at, api_key FROM devices WHERE user_id = $1 ORDER BY created_at ASC
 `
