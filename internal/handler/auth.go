@@ -106,3 +106,14 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 	}
 	domain.OK(c, http.StatusOK, gin.H{"message": "로그아웃 되었습니다."})
 }
+
+// Me handles GET /api/v1/users/me — 로그인한 사용자 정보 조회
+func (h *AuthHandler) Me(c *gin.Context) {
+	userID := c.GetString("userId")
+	res, err := h.svc.Me(c.Request.Context(), userID)
+	if err != nil {
+		domain.Fail(c, toAppErr(err))
+		return
+	}
+	domain.OK(c, http.StatusOK, res)
+}

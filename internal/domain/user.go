@@ -32,3 +32,9 @@ type TokenResponse struct {
 	AccessToken  string `json:"accessToken"`
 	RefreshToken string `json:"refreshToken,omitempty"`
 }
+
+type MeResponse struct {
+	UserID   string `json:"userId"`
+	Email    string `json:"email"`
+	Nickname string `json:"nickname"`
+}

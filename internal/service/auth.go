@@ -3,11 +3,13 @@ package service
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"math/big"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/crypto/bcrypt"
 	"google.golang.org/api/idtoken"
@@ -26,6 +28,7 @@ type AuthService interface {
 	LoginGoogle(ctx context.Context, idToken string) (domain.TokenResponse, error)
 	Refresh(ctx context.Context, refreshToken string) (domain.TokenResponse, error)
 	Logout(ctx context.Context, userID string) error
+	Me(ctx context.Context, userID string) (domain.MeResponse, error)
 }
 
 type authService struct {
@@ -187,6 +190,17 @@ func (s *authService) Logout(ctx context.Context, userID string) error {
 	key := fmt.Sprintf("refresh:%s", userID)
 	s.redis.Del(ctx, key)
 	return nil
+}
+
+func (s *authService) Me(ctx context.Context, userID string) (domain.MeResponse, error) {
+	u, err := s.repo.GetUserByID(ctx, userID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domain.MeResponse{}, domain.ErrNotFound
+		}
+		return domain.MeResponse{}, domain.ErrInternalError
+	}
+	return domain.MeResponse{UserID: u.ID, Email: u.Email, Nickname: u.Nickname}, nil
 }
 
 func (s *authService) issueTokens(ctx context.Context, userID string) (domain.TokenResponse, error) {
