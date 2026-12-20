@@ -89,3 +89,17 @@ func TestBuildSosMailBattery(t *testing.T) {
 		t.Error("battery line missing")
 	}
 }
+
+func TestBuildSosMailDeviceName(t *testing.T) {
+	m := baseMail()
+	m.DeviceName = "내 지팡이"
+	if _, body := buildSosMail(m); !strings.Contains(body, "사용자님의 지팡이(내 지팡이)에서") {
+		t.Fatalf("named device: %s", body)
+	}
+
+	m.DeviceName = ""
+	_, body := buildSosMail(m)
+	if !strings.Contains(body, "사용자님의 지팡이에서") || strings.Contains(body, "지팡이()") {
+		t.Fatalf("no device: %s", body)
+	}
+}

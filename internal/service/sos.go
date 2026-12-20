@@ -41,17 +41,20 @@ func NewSos(repo *repository.Queries, redis *redis.Client, mailer *infra.Mailer,
 }
 
 func (s *sosService) Create(ctx context.Context, userID string, req domain.CreateSosRequest) (domain.SosResponse, error) {
-	if _, err := s.repo.GetDevice(ctx, repository.GetDeviceParams{ID: req.DeviceID, UserID: userID}); err != nil {
-		return domain.SosResponse{}, domain.ErrNotFound
+	// deviceId는 선택이다. 보낸 경우에만 본인 기기인지 검증한다.
+	if req.DeviceID != nil {
+		if _, err := s.repo.GetDevice(ctx, repository.GetDeviceParams{ID: *req.DeviceID, UserID: userID}); err != nil {
+			return domain.SosResponse{}, domain.ErrNotFound
+		}
 	}
 	return s.createEvent(ctx, userID, req.DeviceID, req.EventType, req.Latitude, req.Longitude, req.Battery)
 }
 
 func (s *sosService) CreateEmbedded(ctx context.Context, userID, deviceID string, req domain.EmbeddedCreateSosRequest) (domain.SosResponse, error) {
-	return s.createEvent(ctx, userID, deviceID, req.EventType, req.Latitude, req.Longitude, req.Battery)
+	return s.createEvent(ctx, userID, &deviceID, req.EventType, req.Latitude, req.Longitude, req.Battery)
 }
 
-func (s *sosService) createEvent(ctx context.Context, userID, deviceID, eventType string, lat, lon float64, battery *int32) (domain.SosResponse, error) {
+func (s *sosService) createEvent(ctx context.Context, userID string, deviceID *string, eventType string, lat, lon float64, battery *int32) (domain.SosResponse, error) {
 	var bat pgtype.Int4
 	if battery != nil {
 		bat = pgtype.Int4{Int32: *battery, Valid: true}
@@ -143,9 +146,12 @@ func (s *sosService) notifyGuardians(e repository.SosEvent) {
 	if u, err := s.repo.GetUserByID(ctx, e.UserID); err == nil {
 		nickname = u.Nickname
 	}
-	deviceName := "지팡이"
-	if name, err := s.repo.GetDeviceName(ctx, e.DeviceID); err == nil {
-		deviceName = name
+	// 기기 없이 기록된 SOS(BLE 전용 지팡이)는 이름 없이 "지팡이"로만 표기한다.
+	deviceName := ""
+	if e.DeviceID != nil {
+		if name, err := s.repo.GetDeviceName(ctx, *e.DeviceID); err == nil {
+			deviceName = name
+		}
 	}
 	var battery *int32
 	if e.Battery.Valid {

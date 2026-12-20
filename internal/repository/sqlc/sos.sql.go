@@ -19,7 +19,7 @@ RETURNING id, user_id, device_id, event_type, latitude, longitude, created_at, b
 
 type CreateSosEventParams struct {
 	UserID    string      `json:"user_id"`
-	DeviceID  string      `json:"device_id"`
+	DeviceID  *string     `json:"device_id"`
 	EventType string      `json:"event_type"`
 	Latitude  float64     `json:"latitude"`
 	Longitude float64     `json:"longitude"`
