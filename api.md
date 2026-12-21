@@ -34,9 +34,12 @@
 | `CONFLICT` | 409 | 중복 등록 |
 | `DEVICE_LIMIT_EXCEEDED` | 409 | 디바이스 5개 초과 |
 | `GUARDIAN_LIMIT_EXCEEDED` | 409 | 보호자 5개 초과 |
-| `INVALID_VERIFY_CODE` | 400 | 이메일 인증 코드 불일치 또는 만료 |
+| `INVALID_VERIFY_CODE` | 400 | 이메일 인증 코드(회원가입·보호자) 불일치 또는 만료 |
 | `EMAIL_NOT_VERIFIED` | 403 | 이메일 미인증 계정 |
 | `EMAIL_ALREADY_VERIFIED` | 409 | 이미 인증된 이메일로 재전송 요청 |
+| `GUARDIAN_EMAIL_IS_SELF` | 400 | 로그인한 계정의 이메일을 보호자로 등록하려 함 |
+| `GUARDIAN_EMAIL_DUPLICATE` | 409 | 같은 이메일의 보호자가 이미 있음 |
+| `TOO_MANY_REQUESTS` | 429 | 인증 코드 재요청 대기 시간(60초) 또는 시간당 발송 한도 초과 |
 | `INTERNAL_ERROR` | 500 | 서버 내부 오류 |
 
 ---

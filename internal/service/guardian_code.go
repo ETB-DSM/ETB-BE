@@ -53,15 +53,15 @@ func (s *guardianCodeStore) Issue(ctx context.Context, userID, email string) (st
 		return "", domain.ErrTooManyRequests
 	}
 
+	// 증가와 만료 설정을 한 트랜잭션으로 보내, 만료 없이 남아 영구 제한되는 키가 생기지 않게 한다.
 	hourlyKey := guardianCodeHourlyKey(userID)
-	n, err := s.redis.Incr(ctx, hourlyKey).Result()
-	if err != nil {
+	pipe := s.redis.TxPipeline()
+	incr := pipe.Incr(ctx, hourlyKey)
+	pipe.ExpireNX(ctx, hourlyKey, time.Hour)
+	if _, err := pipe.Exec(ctx); err != nil {
 		return "", domain.ErrInternalError
 	}
-	if n == 1 {
-		s.redis.Expire(ctx, hourlyKey, time.Hour)
-	}
-	if n > guardianCodeHourlyLimit {
+	if incr.Val() > guardianCodeHourlyLimit {
 		return "", domain.ErrTooManyRequests
 	}
 
@@ -69,7 +69,7 @@ func (s *guardianCodeStore) Issue(ctx context.Context, userID, email string) (st
 	if err != nil {
 		return "", domain.ErrInternalError
 	}
-	pipe := s.redis.TxPipeline()
+	pipe = s.redis.TxPipeline()
 	pipe.Set(ctx, guardianCodeKey(userID, email), code, s.ttl)
 	pipe.Del(ctx, guardianCodeAttemptsKey(userID, email))
 	if _, err := pipe.Exec(ctx); err != nil {
@@ -103,14 +103,13 @@ func (s *guardianCodeStore) Consume(ctx context.Context, userID, email, code str
 	}
 
 	if subtle.ConstantTimeCompare([]byte(stored), []byte(code)) != 1 {
-		n, err := s.redis.Incr(ctx, attemptsKey).Result()
-		if err != nil {
+		pipe := s.redis.TxPipeline()
+		incr := pipe.Incr(ctx, attemptsKey)
+		pipe.ExpireNX(ctx, attemptsKey, s.ttl)
+		if _, err := pipe.Exec(ctx); err != nil {
 			return domain.ErrInternalError
 		}
-		if n == 1 {
-			s.redis.Expire(ctx, attemptsKey, s.ttl)
-		}
-		if n >= guardianCodeMaxAttempts {
+		if incr.Val() >= guardianCodeMaxAttempts {
 			s.redis.Del(ctx, key, attemptsKey)
 		}
 		return domain.ErrInvalidVerifyCode

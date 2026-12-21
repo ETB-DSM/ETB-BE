@@ -67,6 +67,10 @@ func TestGuardianCodeHourlyLimit(t *testing.T) {
 	if _, err := s.Issue(ctx, "u1", "z@x.com"); !errors.Is(err, domain.ErrTooManyRequests) {
 		t.Errorf("issue over hourly limit = %v, want too many", err)
 	}
+	// 카운터에는 항상 만료가 걸려 있어야 한다(영구 제한 방지). 이후 증가로 만료가 연장되지도 않는다.
+	if ttl := s.redis.TTL(ctx, guardianCodeHourlyKey("u1")).Val(); ttl <= 0 || ttl > time.Hour {
+		t.Errorf("hourly counter TTL = %v, want (0, 1h]", ttl)
+	}
 }
 
 func TestGuardianCodeMaxAttempts(t *testing.T) {
