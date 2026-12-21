@@ -1,6 +1,6 @@
 -- name: CreateGuardian :one
-INSERT INTO guardians (user_id, name, phone, email)
-VALUES ($1, $2, $3, $4)
+INSERT INTO guardians (user_id, name, email)
+VALUES ($1, $2, $3)
 RETURNING *;
 
 -- name: ListGuardiansByUser :many
@@ -16,7 +16,7 @@ DELETE FROM guardians WHERE id = $1 AND user_id = $2;
 SELECT COUNT(*) FROM guardians WHERE user_id = $1;
 
 -- name: UpdateGuardian :one
-UPDATE guardians SET name = $3, phone = $4, email = $5
+UPDATE guardians SET name = $3, email = $4
 WHERE id = $1 AND user_id = $2
 RETURNING *;
 
