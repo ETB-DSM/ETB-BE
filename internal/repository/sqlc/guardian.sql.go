@@ -21,25 +21,19 @@ func (q *Queries) CountGuardiansByUser(ctx context.Context, userID string) (int6
 }
 
 const createGuardian = `-- name: CreateGuardian :one
-INSERT INTO guardians (user_id, name, phone, email)
-VALUES ($1, $2, $3, $4)
+INSERT INTO guardians (user_id, name, email)
+VALUES ($1, $2, $3)
 RETURNING id, user_id, name, phone, created_at, email
 `
 
 type CreateGuardianParams struct {
 	UserID string  `json:"user_id"`
 	Name   string  `json:"name"`
-	Phone  string  `json:"phone"`
 	Email  *string `json:"email"`
 }
 
 func (q *Queries) CreateGuardian(ctx context.Context, arg CreateGuardianParams) (Guardian, error) {
-	row := q.db.QueryRow(ctx, createGuardian,
-		arg.UserID,
-		arg.Name,
-		arg.Phone,
-		arg.Email,
-	)
+	row := q.db.QueryRow(ctx, createGuardian, arg.UserID, arg.Name, arg.Email)
 	var i Guardian
 	err := row.Scan(
 		&i.ID,
@@ -152,7 +146,7 @@ func (q *Queries) ListGuardiansByUser(ctx context.Context, userID string) ([]Gua
 }
 
 const updateGuardian = `-- name: UpdateGuardian :one
-UPDATE guardians SET name = $3, phone = $4, email = $5
+UPDATE guardians SET name = $3, email = $4
 WHERE id = $1 AND user_id = $2
 RETURNING id, user_id, name, phone, created_at, email
 `
@@ -161,7 +155,6 @@ type UpdateGuardianParams struct {
 	ID     string  `json:"id"`
 	UserID string  `json:"user_id"`
 	Name   string  `json:"name"`
-	Phone  string  `json:"phone"`
 	Email  *string `json:"email"`
 }
 
@@ -170,7 +163,6 @@ func (q *Queries) UpdateGuardian(ctx context.Context, arg UpdateGuardianParams) 
 		arg.ID,
 		arg.UserID,
 		arg.Name,
-		arg.Phone,
 		arg.Email,
 	)
 	var i Guardian

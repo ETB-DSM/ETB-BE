@@ -12,10 +12,11 @@ func TestUpdateGuardianRequestValid(t *testing.T) {
 	}{
 		{"empty request", UpdateGuardianRequest{}, false},
 		{"blank name", UpdateGuardianRequest{Name: ptr("")}, false},
-		{"whitespace phone", UpdateGuardianRequest{Phone: ptr("  ")}, false},
-		{"email removal only", UpdateGuardianRequest{Email: ptr("")}, true},
+		{"email removal not allowed", UpdateGuardianRequest{Email: ptr("")}, false},
+		{"whitespace email", UpdateGuardianRequest{Email: ptr("  ")}, false},
 		{"email only", UpdateGuardianRequest{Email: ptr("a@b.com")}, true},
-		{"name and phone", UpdateGuardianRequest{Name: ptr("홍길동"), Phone: ptr("010-0000-0000")}, true},
+		{"name only", UpdateGuardianRequest{Name: ptr("홍길동")}, true},
+		{"name and email", UpdateGuardianRequest{Name: ptr("홍길동"), Email: ptr("a@b.com")}, true},
 		{"valid email with blank name", UpdateGuardianRequest{Name: ptr(""), Email: ptr("a@b.com")}, false},
 	}
 	for _, tt := range tests {

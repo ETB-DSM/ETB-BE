@@ -34,8 +34,7 @@ func (s *guardianService) Create(ctx context.Context, userID string, req domain.
 	g, err := s.repo.CreateGuardian(ctx, repository.CreateGuardianParams{
 		UserID: userID,
 		Name:   req.Name,
-		Phone:  req.Phone,
-		Email:  emailOrNil(req.Email),
+		Email:  &req.Email,
 	})
 	if err != nil {
 		return domain.GuardianResponse{}, domain.ErrInternalError
@@ -68,17 +67,13 @@ func (s *guardianService) Update(ctx context.Context, userID, guardianID string,
 		ID:     g.ID,
 		UserID: userID,
 		Name:   g.Name,
-		Phone:  g.Phone,
 		Email:  g.Email,
 	}
 	if req.Name != nil {
 		params.Name = *req.Name
 	}
-	if req.Phone != nil {
-		params.Phone = *req.Phone
-	}
 	if req.Email != nil {
-		params.Email = emailOrNil(*req.Email)
+		params.Email = req.Email
 	}
 
 	updated, err := s.repo.UpdateGuardian(ctx, params)
@@ -99,13 +94,5 @@ func (s *guardianService) Delete(ctx context.Context, userID, guardianID string)
 }
 
 func toGuardianResponse(g repository.Guardian) domain.GuardianResponse {
-	return domain.GuardianResponse{GuardianID: g.ID, Name: g.Name, Phone: g.Phone, Email: g.Email}
-}
-
-// emailOrNil stores an empty email as NULL.
-func emailOrNil(email string) *string {
-	if email == "" {
-		return nil
-	}
-	return &email
+	return domain.GuardianResponse{GuardianID: g.ID, Name: g.Name, Phone: "", Email: g.Email}
 }

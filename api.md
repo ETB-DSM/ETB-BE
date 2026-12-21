@@ -270,21 +270,23 @@ Access Token + Refresh Token 재발급 (token rotation).
 
 #### `POST /api/v1/guardians`
 
-보호자 등록 (최대 5개).
+보호자 등록 (최대 5개). SOS 알림은 이메일로만 보낸다(2026-12-21, 문자 기능 제거).
 
 **Request Body**
 
 | 필드 | 타입 | 필수 | 설명 |
 |------|------|------|------|
 | name | string | ✓ | 보호자 이름 |
-| phone | string | ✓ | 보호자 전화번호 |
-| email | string | | 보호자 이메일 (SOS 알림 수신용). 형식이 틀리면 `400 INVALID_REQUEST` |
+| email | string | ✓ | 보호자 이메일 (SOS 알림 수신용). 없거나 형식이 틀리면 `400 INVALID_REQUEST` |
+
+`phone`은 더 이상 받지 않는다(보내도 무시).
 
 **Response** `201`
 ```json
-{ "guardianId": "uuid", "name": "홍길동", "phone": "010-0000-0000", "email": "guardian@example.com" }
+{ "guardianId": "uuid", "name": "홍길동", "phone": "", "email": "guardian@example.com" }
 ```
-`email`이 없으면 `null`.
+- `phone`: **Deprecated.** 구버전 앱 호환을 위해 항상 `""`.
+- `email`: 2026-12-21 이전에 이메일 없이 등록된 보호자는 `null`일 수 있다.
 
 ---
 
@@ -305,16 +307,15 @@ Access Token + Refresh Token 재발급 (token rotation).
 | 필드 | 타입 | 필수 | 설명 |
 |------|------|------|------|
 | name | string | | 보호자 이름 (빈 문자열 불가) |
-| phone | string | | 보호자 전화번호 (빈 문자열 불가) |
-| email | string | | 보호자 이메일. `""`이면 삭제(SOS 알림 해제) |
+| email | string | | 보호자 이메일 (빈 문자열 불가 — 이메일이 유일한 알림 수단이라 삭제할 수 없다) |
 
 **Response** `200`
 ```json
-{ "guardianId": "uuid", "name": "홍길동", "phone": "010-0000-0000", "email": null }
+{ "guardianId": "uuid", "name": "홍길동", "phone": "", "email": "guardian@example.com" }
 ```
 
 **Error**
-- `400 INVALID_REQUEST` — 필드가 하나도 없음, name/phone이 빈 문자열, email 형식 오류
+- `400 INVALID_REQUEST` — 필드가 하나도 없음, name/email이 빈 문자열, email 형식 오류
 - `404 NOT_FOUND` — 본인의 보호자가 아니거나 존재하지 않음
 
 ---
