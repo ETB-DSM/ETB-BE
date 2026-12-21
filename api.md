@@ -202,6 +202,8 @@ Access Token + Refresh Token 재발급 (token rotation).
 
 ### 디바이스 (Device) 🔒
 
+> **Deprecated (2026-12-20):** 지팡이는 BLE로 휴대폰과만 통신하며, 앱은 서버 기기를 더 이상 사용하지 않는다. 구버전 앱 호환을 위해 유지하며 추후 삭제한다.
+
 #### `POST /api/v1/devices`
 
 디바이스 등록 (최대 5개).
@@ -382,7 +384,7 @@ SOS 요청 (앱 → 서버).
 
 | 필드 | 타입 | 필수 | 설명 |
 |------|------|------|------|
-| deviceId | string | ✓ | 디바이스 ID |
+| deviceId | string | | 디바이스 ID. **선택** — 보내면 본인 기기인지 검증(아니면 `404 NOT_FOUND`), 생략하면 기기 없이 기록. 지팡이는 BLE 전용이므로 앱은 생략한다 |
 | eventType | string | ✓ | `fall` \| `manual_sos` \| `fall_detected` \| `emergency_button` |
 | latitude | float64 | ✓ | 위도 |
 | longitude | float64 | ✓ | 경도 |
@@ -393,7 +395,7 @@ SOS 요청 (앱 → 서버).
 ```json
 {
   "sosId": "uuid",
-  "deviceId": "uuid",
+  "deviceId": null,
   "eventType": "fall",
   "latitude": 37.123,
   "longitude": 127.456,
@@ -415,7 +417,7 @@ SOS 요청 (앱 → 서버).
 
 SOS 이벤트 목록 조회.
 
-**Response** `200` — 배열 (`POST` 응답과 같은 형식. `sentToGuardian`은 보호자 이메일 발송 여부)
+**Response** `200` — 배열 (`POST` 응답과 같은 형식. `deviceId`는 `string | null`, `sentToGuardian`은 보호자 이메일 발송 여부)
 
 ---
 
@@ -519,6 +521,8 @@ OCR 결과 저장.
 ---
 
 ## Embedded API — `/api/...`
+
+> **Deprecated (2026-12-20):** 지팡이는 서버와 직접 통신하지 않는다(BLE 전용). 추후 삭제한다.
 
 Orange Pi에서 호출. JWT 없이 `userId`(문자열)를 body 또는 query로 전달한다.
 

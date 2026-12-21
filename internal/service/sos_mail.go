@@ -65,8 +65,12 @@ func buildSosMail(m sosMail) (subject, body string) {
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "<p>%s님, 안녕하세요.</p>", html.EscapeString(m.GuardianName))
-	fmt.Fprintf(&b, "<p><strong>%s님의 지팡이(%s)에서 %s.</strong></p>",
-		nickname, html.EscapeString(m.DeviceName), sosEventLabel(m.EventType))
+	// 기기 없이 기록된 SOS(BLE 전용 지팡이)는 기기 이름을 붙이지 않는다.
+	cane := "지팡이"
+	if m.DeviceName != "" {
+		cane = fmt.Sprintf("지팡이(%s)", html.EscapeString(m.DeviceName))
+	}
+	fmt.Fprintf(&b, "<p><strong>%s님의 %s에서 %s.</strong></p>", nickname, cane, sosEventLabel(m.EventType))
 	b.WriteString("<ul>")
 	fmt.Fprintf(&b, "<li>발생 시각: %s (KST)</li>", m.OccurredAt.In(kst).Format("2006-01-02 15:04"))
 	fmt.Fprintf(&b, `<li>위치: <a href="%s">카카오맵</a> · <a href="%s">구글 지도</a></li>`, kakao, google)
