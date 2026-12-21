@@ -21,19 +21,25 @@ func (q *Queries) CountGuardiansByUser(ctx context.Context, userID string) (int6
 }
 
 const createGuardian = `-- name: CreateGuardian :one
-INSERT INTO guardians (user_id, name, email)
-VALUES ($1, $2, $3)
-RETURNING id, user_id, name, phone, created_at, email
+INSERT INTO guardians (user_id, name, email, email_verified)
+VALUES ($1, $2, $3, $4)
+RETURNING id, user_id, name, phone, created_at, email, email_verified
 `
 
 type CreateGuardianParams struct {
-	UserID string  `json:"user_id"`
-	Name   string  `json:"name"`
-	Email  *string `json:"email"`
+	UserID        string  `json:"user_id"`
+	Name          string  `json:"name"`
+	Email         *string `json:"email"`
+	EmailVerified bool    `json:"email_verified"`
 }
 
 func (q *Queries) CreateGuardian(ctx context.Context, arg CreateGuardianParams) (Guardian, error) {
-	row := q.db.QueryRow(ctx, createGuardian, arg.UserID, arg.Name, arg.Email)
+	row := q.db.QueryRow(ctx, createGuardian,
+		arg.UserID,
+		arg.Name,
+		arg.Email,
+		arg.EmailVerified,
+	)
 	var i Guardian
 	err := row.Scan(
 		&i.ID,
@@ -42,6 +48,7 @@ func (q *Queries) CreateGuardian(ctx context.Context, arg CreateGuardianParams) 
 		&i.Phone,
 		&i.CreatedAt,
 		&i.Email,
+		&i.EmailVerified,
 	)
 	return i, err
 }
@@ -60,8 +67,31 @@ func (q *Queries) DeleteGuardian(ctx context.Context, arg DeleteGuardianParams) 
 	return err
 }
 
+const existsGuardianEmail = `-- name: ExistsGuardianEmail :one
+SELECT EXISTS (
+    SELECT 1 FROM guardians
+    WHERE user_id = $1
+      AND lower(email) = lower($2::text)
+      AND id <> $3::uuid
+)
+`
+
+type ExistsGuardianEmailParams struct {
+	UserID    string `json:"user_id"`
+	Email     string `json:"email"`
+	ExcludeID string `json:"exclude_id"`
+}
+
+// 이 사용자에게 같은 이메일(대소문자 무시)의 다른 보호자가 있는지. exclude_id는 수정 중인 보호자 자신.
+func (q *Queries) ExistsGuardianEmail(ctx context.Context, arg ExistsGuardianEmailParams) (bool, error) {
+	row := q.db.QueryRow(ctx, existsGuardianEmail, arg.UserID, arg.Email, arg.ExcludeID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const getGuardian = `-- name: GetGuardian :one
-SELECT id, user_id, name, phone, created_at, email FROM guardians WHERE id = $1 AND user_id = $2 LIMIT 1
+SELECT id, user_id, name, phone, created_at, email, email_verified FROM guardians WHERE id = $1 AND user_id = $2 LIMIT 1
 `
 
 type GetGuardianParams struct {
@@ -79,13 +109,14 @@ func (q *Queries) GetGuardian(ctx context.Context, arg GetGuardianParams) (Guard
 		&i.Phone,
 		&i.CreatedAt,
 		&i.Email,
+		&i.EmailVerified,
 	)
 	return i, err
 }
 
 const listGuardianEmailsByUser = `-- name: ListGuardianEmailsByUser :many
 SELECT name, email FROM guardians
-WHERE user_id = $1 AND email IS NOT NULL AND email <> ''
+WHERE user_id = $1 AND email IS NOT NULL AND email <> '' AND email_verified
 ORDER BY created_at ASC
 `
 
@@ -115,7 +146,7 @@ func (q *Queries) ListGuardianEmailsByUser(ctx context.Context, userID string) (
 }
 
 const listGuardiansByUser = `-- name: ListGuardiansByUser :many
-SELECT id, user_id, name, phone, created_at, email FROM guardians WHERE user_id = $1 ORDER BY created_at ASC
+SELECT id, user_id, name, phone, created_at, email, email_verified FROM guardians WHERE user_id = $1 ORDER BY created_at ASC
 `
 
 func (q *Queries) ListGuardiansByUser(ctx context.Context, userID string) ([]Guardian, error) {
@@ -134,6 +165,7 @@ func (q *Queries) ListGuardiansByUser(ctx context.Context, userID string) ([]Gua
 			&i.Phone,
 			&i.CreatedAt,
 			&i.Email,
+			&i.EmailVerified,
 		); err != nil {
 			return nil, err
 		}
@@ -146,16 +178,17 @@ func (q *Queries) ListGuardiansByUser(ctx context.Context, userID string) ([]Gua
 }
 
 const updateGuardian = `-- name: UpdateGuardian :one
-UPDATE guardians SET name = $3, email = $4
+UPDATE guardians SET name = $3, email = $4, email_verified = $5
 WHERE id = $1 AND user_id = $2
-RETURNING id, user_id, name, phone, created_at, email
+RETURNING id, user_id, name, phone, created_at, email, email_verified
 `
 
 type UpdateGuardianParams struct {
-	ID     string  `json:"id"`
-	UserID string  `json:"user_id"`
-	Name   string  `json:"name"`
-	Email  *string `json:"email"`
+	ID            string  `json:"id"`
+	UserID        string  `json:"user_id"`
+	Name          string  `json:"name"`
+	Email         *string `json:"email"`
+	EmailVerified bool    `json:"email_verified"`
 }
 
 func (q *Queries) UpdateGuardian(ctx context.Context, arg UpdateGuardianParams) (Guardian, error) {
@@ -164,6 +197,7 @@ func (q *Queries) UpdateGuardian(ctx context.Context, arg UpdateGuardianParams) 
 		arg.UserID,
 		arg.Name,
 		arg.Email,
+		arg.EmailVerified,
 	)
 	var i Guardian
 	err := row.Scan(
@@ -173,6 +207,7 @@ func (q *Queries) UpdateGuardian(ctx context.Context, arg UpdateGuardianParams) 
 		&i.Phone,
 		&i.CreatedAt,
 		&i.Email,
+		&i.EmailVerified,
 	)
 	return i, err
 }

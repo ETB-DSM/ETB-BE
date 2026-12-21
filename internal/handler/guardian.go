@@ -17,6 +17,21 @@ func NewGuardian(svc service.GuardianService) *GuardianHandler {
 	return &GuardianHandler{svc: svc}
 }
 
+func (h *GuardianHandler) SendCode(c *gin.Context) {
+	var req domain.SendGuardianCodeRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		domain.Fail(c, domain.ErrInvalidRequest)
+		return
+	}
+	userID := c.GetString("userId")
+	res, err := h.svc.SendCode(c.Request.Context(), userID, req)
+	if err != nil {
+		domain.Fail(c, toAppErr(err))
+		return
+	}
+	domain.OK(c, http.StatusOK, res)
+}
+
 func (h *GuardianHandler) Create(c *gin.Context) {
 	var req domain.CreateGuardianRequest
 	if err := c.ShouldBindJSON(&req); err != nil {

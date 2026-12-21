@@ -268,6 +268,34 @@ Access Token + Refresh Token 재발급 (token rotation).
 
 ### 보호자 (Guardian) 🔒
 
+보호자 이메일은 그 주소로 받은 인증 코드를 입력해야 등록·변경된다(2026-12-21). SOS 위치 메일은 **인증된 보호자(`emailVerified: true`)에게만** 발송한다.
+로그인한 계정 본인의 이메일은 보호자로 등록할 수 없다. 이메일 비교는 앞뒤 공백 제거 + 대소문자 무시.
+
+#### `POST /api/v1/guardians/email-code`
+
+보호자 이메일로 6자리 인증 코드를 보낸다. 신규 등록, 이메일 변경, 기존 미인증 보호자 인증(같은 주소) 모두 이 API로 코드를 받는다.
+
+**Request Body**
+
+| 필드 | 타입 | 필수 | 설명 |
+|------|------|------|------|
+| email | string | ✓ | 보호자 이메일 |
+
+**Response** `200`
+```json
+{ "message": "인증 코드가 발송되었습니다.", "expiresInSec": 300, "resendAfterSec": 60 }
+```
+- 코드는 `expiresInSec` 동안 유효하다. 다시 받으면 이전 코드는 무효가 된다.
+- 메일 본문에는 사용자 닉네임과 "등록되면 SOS 때 위치 알림 메일을 받는다"는 안내가 들어간다.
+
+**Error**
+- `400 INVALID_REQUEST` — 이메일 형식 오류
+- `400 GUARDIAN_EMAIL_IS_SELF` — 로그인한 계정의 이메일
+- `429 TOO_MANY_REQUESTS` — 같은 이메일로 60초 안에 재요청, 또는 사용자당 1시간 10회 초과
+- `500 INTERNAL_ERROR` — 메일 발송 실패(바로 다시 요청할 수 있다)
+
+---
+
 #### `POST /api/v1/guardians`
 
 보호자 등록 (최대 5개). SOS 알림은 이메일로만 보낸다(2026-12-21, 문자 기능 제거).
@@ -277,16 +305,25 @@ Access Token + Refresh Token 재발급 (token rotation).
 | 필드 | 타입 | 필수 | 설명 |
 |------|------|------|------|
 | name | string | ✓ | 보호자 이름 |
-| email | string | ✓ | 보호자 이메일 (SOS 알림 수신용). 없거나 형식이 틀리면 `400 INVALID_REQUEST` |
+| email | string | ✓ | 보호자 이메일 (SOS 알림 수신용) |
+| code | string | ✓ | `email-code`로 받은 6자리 숫자 코드 |
 
 `phone`은 더 이상 받지 않는다(보내도 무시).
 
 **Response** `201`
 ```json
-{ "guardianId": "uuid", "name": "홍길동", "phone": "", "email": "guardian@example.com" }
+{ "guardianId": "uuid", "name": "홍길동", "phone": "", "email": "guardian@example.com", "emailVerified": true }
 ```
 - `phone`: **Deprecated.** 구버전 앱 호환을 위해 항상 `""`.
 - `email`: 2026-12-21 이전에 이메일 없이 등록된 보호자는 `null`일 수 있다.
+- `emailVerified`: 인증 코드로 확인된 이메일인지. 2026-12-21 이전에 등록된 보호자는 `false`이며 SOS 메일을 받지 못한다.
+
+**Error**
+- `400 INVALID_REQUEST` — name/email/code 누락, 형식 오류(code는 숫자 6자리)
+- `400 GUARDIAN_EMAIL_IS_SELF` — 로그인한 계정의 이메일
+- `400 INVALID_VERIFY_CODE` — 코드 불일치·만료. 5번 틀리면 코드가 지워져 새로 받아야 한다
+- `409 GUARDIAN_EMAIL_DUPLICATE` — 같은 이메일의 보호자가 이미 있음
+- `409 GUARDIAN_LIMIT_EXCEEDED` — 보호자 5명 초과
 
 ---
 
@@ -308,14 +345,16 @@ Access Token + Refresh Token 재발급 (token rotation).
 |------|------|------|------|
 | name | string | | 보호자 이름 (빈 문자열 불가) |
 | email | string | | 보호자 이메일 (빈 문자열 불가 — 이메일이 유일한 알림 수단이라 삭제할 수 없다) |
+| code | string | email을 보낼 때 ✓ | 그 이메일로 받은 6자리 코드. 지금과 같은 주소 + 코드를 보내면 기존 미인증 보호자가 인증된다 |
 
 **Response** `200`
 ```json
-{ "guardianId": "uuid", "name": "홍길동", "phone": "", "email": "guardian@example.com" }
+{ "guardianId": "uuid", "name": "홍길동", "phone": "", "email": "guardian@example.com", "emailVerified": true }
 ```
 
 **Error**
-- `400 INVALID_REQUEST` — 필드가 하나도 없음, name/email이 빈 문자열, email 형식 오류
+- `400 INVALID_REQUEST` — 필드가 하나도 없음, name/email이 빈 문자열, email 형식 오류, email만 있고 code가 없음
+- `400 GUARDIAN_EMAIL_IS_SELF`, `400 INVALID_VERIFY_CODE`, `409 GUARDIAN_EMAIL_DUPLICATE` — `POST`와 같음(중복 검사에서 수정 중인 보호자 자신은 제외)
 - `404 NOT_FOUND` — 본인의 보호자가 아니거나 존재하지 않음
 
 ---
