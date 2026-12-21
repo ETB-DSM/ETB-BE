@@ -83,6 +83,8 @@ func main() {
 	authRequired := v1.Group("")
 	authRequired.Use(middleware.Auth(cfg))
 	{
+		authRequired.GET("/users/me", authH.Me)
+
 		authRequired.POST("/devices", deviceH.Create)
 		authRequired.GET("/devices", deviceH.List)
 		authRequired.DELETE("/devices/:deviceId", deviceH.Delete)

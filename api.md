@@ -179,6 +179,27 @@ Access Token + Refresh Token 재발급 (token rotation).
 
 ---
 
+### 사용자 (User) 🔒
+
+#### `GET /api/v1/users/me` 🔒
+
+로그인한 사용자 정보 조회. 앱 마이페이지에서 사용한다 (Google 로그인 포함).
+
+**Response** `200`
+```json
+{
+  "userId": "uuid",
+  "email": "user@example.com",
+  "nickname": "홍길동"
+}
+```
+
+**Error**
+- `401 UNAUTHORIZED` — 토큰 없음·만료
+- `404 NOT_FOUND` — 토큰의 사용자가 삭제됨
+
+---
+
 ### 디바이스 (Device) 🔒
 
 #### `POST /api/v1/devices`
