@@ -35,7 +35,7 @@ func main() {
 
 	authSvc := service.NewAuth(q, rdb, cfg, mailer)
 	deviceSvc := service.NewDevice(q)
-	guardianSvc := service.NewGuardian(q)
+	guardianSvc := service.NewGuardian(q, rdb, mailer, cfg)
 	destinationSvc := service.NewDestination(q)
 	sosSvc := service.NewSos(q, rdb, mailer, cfg)
 	ocrSvc := service.NewOcr(q)
@@ -90,6 +90,7 @@ func main() {
 		authRequired.DELETE("/devices/:deviceId", deviceH.Delete)
 		authRequired.GET("/devices/:deviceId/status", deviceStatusH.GetForUser)
 
+		authRequired.POST("/guardians/email-code", guardianH.SendCode)
 		authRequired.POST("/guardians", guardianH.Create)
 		authRequired.GET("/guardians", guardianH.List)
 		authRequired.PATCH("/guardians/:guardianId", guardianH.Update)
